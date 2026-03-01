@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Gestión de Riesgos</title>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f4f5f7;
+      --surface:   #ffffff;
+      --border:    #e2e4e9;
+      --text:      #1a1d23;
+      --muted:     #6b7280;
+      --accent:    #1a56db;
+      --accent-lt: #e8f0fe;
+      --low:       #16a34a;
+      --low-lt:    #dcfce7;
+      --med:       #d97706;
+      --med-lt:    #fef3c7;
+      --high:      #ea580c;
+      --high-lt:   #ffedd5;
+      --crit:      #dc2626;
+      --crit-lt:   #fee2e2;
+      --radius:    10px;
+      --shadow:    0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.06);
+      --shadow-lg: 0 8px 32px rgba(0,0,0,.14);
+    }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 64px;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      z-index: 100;
+      box-shadow: 0 2px 16px rgba(0,0,0,.3);
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-logo {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, #1a56db, #60a5fa);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .header-title {
+      color: #f1f5f9;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+    }
+    .header-title span { color: #60a5fa; }
+    .header-actions { display: flex; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all .15s ease;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: #1a56db;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1647c0; transform: translateY(-1px); }
+    .btn-secondary {
+      background: rgba(255,255,255,.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,.15);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,.18); }
+    .btn-outline {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .btn-outline:hover { background: var(--accent-lt); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--bg); color: var(--text); }
+    .btn-danger {
+      background: transparent;
+      color: var(--crit);
+      border: 1px solid var(--crit);
+    }
+    .btn-danger:hover { background: var(--crit-lt); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-icon { padding: 7px; }
+
+    /* ── MAIN ── */
+    main {
+      margin-top: 64px;
+      padding: 28px;
+      flex: 1;
+      max-width: 1600px;
+      width: 100%;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: var(--shadow);
+    }
+    .stat-icon {
+      width: 40px; height: 40px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .stat-info { flex: 1; min-width: 0; }
+    .stat-value { font-size: 22px; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
+      margin-bottom: 20px;
+      width: fit-content;
+      box-shadow: var(--shadow);
+    }
+    .tab {
+      padding: 8px 18px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      transition: all .15s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tab.active {
+      background: #0f172a;
+      color: #fff;
+    }
+    .tab:not(.active):hover { background: var(--bg); color: var(--text); }
+
+    /* ── TOOLBAR ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .toolbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .search-box {
+      position: relative;
+    }
+    .search-box input {
+      padding: 8px 12px 8px 34px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+      width: 220px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-icon {
+      position: absolute;
+      left: 10px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    select.filter-select {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* ── TABLE ── */
+    .table-wrapper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .table-scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead { background: #f8fafc; }
+    th {
+      padding: 12px 16px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--text); }
+    th.sort-active { color: var(--accent); }
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f1f3f5;
+      vertical-align: middle;
+      max-width: 220px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbfc; }
+    .process-row > td { background: #f8fafc; font-weight: 600; font-size: 12px; color: var(--muted); letter-spacing: .03em; text-transform: uppercase; }
+    .process-row > td:first-child { color: var(--accent); }
+
+    .risk-name { font-weight: 500; }
+    .risk-desc { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    .badge-low    { background: var(--low-lt);  color: var(--low); }
+    .badge-medium { background: var(--med-lt);  color: var(--med); }
+    .badge-high   { background: var(--high-lt); color: var(--high); }
+    .badge-critical { background: var(--crit-lt); color: var(--crit); }
+    .badge-blue   { background: var(--accent-lt); color: var(--accent); }
+
+    .score-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .score-1  { background: var(--low-lt);  color: var(--low); }
+    .score-2  { background: var(--med-lt);  color: var(--med); }
+    .score-3  { background: var(--high-lt); color: var(--high); }
+    .score-4  { background: var(--crit-lt); color: var(--crit); }
+
+    .actions-cell { display: flex; gap: 4px; }
+
+    .empty-state {
+      padding: 60px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .empty-state p { font-size: 13px; }
+
+    /* ── HEAT MAP ── */
+    .heatmap-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+    }
+    .heatmap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .heatmap-header h2 { font-size: 16px; font-weight: 600; }
+    .heatmap-wrap {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .heatmap-container {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .y-axis {
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: center;
+      gap: 0;
+    }
+    .y-label-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .y-labels {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 0;
+    }
+    .y-tick {
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+      width: 60px;
+      text-align: right;
+    }
+    .heatmap-grid-wrap { display: flex; flex-direction: column; gap: 0; }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 80px);
+      grid-template-rows: repeat(5, 80px);
+    }
+    .hm-cell {
+      border: 2px solid #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: filter .15s, transform .1s;
+      position: relative;
+      overflow: hidden;
+    }
+    .hm-cell:hover { filter: brightness(.92); transform: scale(1.03); z-index: 2; }
+    .hm-cell-count {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: 'IBM Plex Mono', monospace;
+      line-height: 1;
+    }
+    .hm-cell-label { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+    .x-labels {
+      display: grid;
+      grid-template-columns: repeat(5, 80px);
+      margin-top: 6px;
+    }
+    .x-tick {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      font-weight: 500;
+    }
+    .x-axis-title {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+
+    .heatmap-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-left: 20px;
+      min-width: 160px;
+    }
+    .legend-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .legend-dot {
+      width: 14px; height: 14px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    /* Tooltip for heatmap */
+    .hm-tooltip {
+      position: fixed;
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 999;
+      box-shadow: var(--shadow-lg);
+      max-width: 220px;
+      line-height: 1.5;
+    }
+    .hm-tooltip-title { font-weight: 600; margin-bottom: 4px; font-size: 13px; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,.55);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 540px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { font-size: 16px; font-weight: 600; }
+    .modal-close {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 20px; line-height: 1;
+      padding: 2px; border-radius: 4px;
+      transition: color .15s;
+    }
+    .modal-close:hover { color: var(--text); }
+    .modal-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+    .modal-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    input[type="text"], input[type="number"], textarea, select.form-select {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+      width: 100%;
+    }
+    input:focus, textarea:focus, select.form-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(26,86,219,.12);
+    }
+    textarea { resize: vertical; min-height: 72px; }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .range-group { display: flex; flex-direction: column; gap: 6px; }
+    .range-header { display: flex; align-items: center; justify-content: space-between; }
+    .range-value {
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* Risk score preview */
+    .risk-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .risk-score-big {
+      width: 52px; height: 52px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 800;
+      font-family: 'IBM Plex Mono', monospace;
+      flex-shrink: 0;
+    }
+    .risk-preview-info {}
+    .risk-preview-category { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+    .risk-preview-formula { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+    /* ISO treatments */
+    .treatment-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .treatment-option {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .treatment-option.selected {
+      border-color: var(--accent);
+      background: var(--accent-lt);
+    }
+    .treatment-option input { display: none; }
+    .treatment-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+    .treatment-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+    /* ── TOAST ── */
+    .toast-container {
+      position: fixed;
+      bottom: 80px;
+      right: 24px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: slideIn .25s ease;
+    }
+    .toast-success::before { content: '✓'; color: #4ade80; font-weight: 700; }
+    .toast-error::before   { content: '✕'; color: #f87171; font-weight: 700; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      background: #0f172a;
+      color: #64748b;
+      text-align: center;
+      padding: 16px 24px;
+      font-size: 12px;
+      margin-top: 40px;
+    }
+    footer a { color: #60a5fa; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── TRANSITIONS ── */
+    .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
+    .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+    /* Loading overlay */
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(255,255,255,.7);
+      backdrop-filter: blur(2px);
+      z-index: 500;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 12px;
+      font-size: 14px; color: var(--muted);
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .stats-bar { grid-template-columns: 1fr 1fr; }
+      .heatmap-wrap { flex-direction: column; }
+      .form-row { grid-template-columns: 1fr; }
+      .header-title { display: none; }
+      main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="header-brand">
+      <div class="header-logo">🛡️</div>
+      <div class="header-title">Sistema de <span>Gestión de Riesgos</span></div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" @click="openProcessModal()">
+        <span>＋</span> Nuevo Proceso
+      </button>
+      <button class="btn btn-primary" @click="openRiskModal()" :disabled="processes.length === 0" :title="processes.length === 0 ? 'Primero registra un proceso' : ''">
+        <span>＋</span> Nuevo Riesgo
+      </button>
+    </div>
+  </header>
+
+  <!-- ══ MAIN ══ -->
+  <main>
+
+    <!-- Stats -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f0fe">📁</div>
+        <div class="stat-info">
+          <div class="stat-value">{{ processes.length }}</div>
+          <div class="stat-label">Procesos registrados</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fce7f3">⚠️</div>
+        <div class="stat-info">
+          <div class="stat-value">{{ risks.length }}</div>
+          <div class="stat-label">Riesgos identificados</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#ffedd5">🔥</div>
+        <div class="stat-info">
+          <div class="stat-value">{{ criticalCount }}</div>
+          <div class="stat-label">Riesgos críticos</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#dcfce7">✅</div>
+        <div class="stat-info">
+          <div class="stat-value">{{ treatedCount }}</div>
+          <div class="stat-label">Con tratamiento</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab" :class="{active: activeTab==='table'}" @click="activeTab='table'">
+        📋 Tabla de Riesgos
+      </button>
+      <button class="tab" :class="{active: activeTab==='heatmap'}" @click="activeTab='heatmap'">
+        🌡️ Mapa de Calor
+      </button>
+    </div>
+
+    <!-- ── TAB: TABLE ── -->
+    <div v-if="activeTab==='table'">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" placeholder="Buscar riesgo o proceso…" v-model="searchQuery" />
+          </div>
+          <select class="filter-select" v-model="filterCategory">
+            <option value="">Todas las categorías</option>
+            <option value="Bajo">Bajo</option>
+            <option value="Medio">Medio</option>
+            <option value="Alto">Alto</option>
+            <option value="Crítico">Crítico</option>
+          </select>
+          <select class="filter-select" v-model="filterTreatment">
+            <option value="">Todos los tratamientos</option>
+            <option value="Reducción">Reducción</option>
+            <option value="Aceptación">Aceptación</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Evitación">Evitación</option>
+          </select>
+          <select class="filter-select" v-model="filterProcess">
+            <option value="">Todos los procesos</option>
+            <option v-for="p in processes" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-outline btn-sm" @click="exportTablePDF" :disabled="filteredRisks.length===0">
+            📄 Exportar PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th @click="setSort('process')" :class="{sort_active: sortField==='process'}">
+                  Proceso / Riesgo {{ sortField==='process' ? (sortDir==='asc'?'↑':'↓') : '' }}
+                </th>
+                <th @click="setSort('probability')" :class="{sort_active: sortField==='probability'}">
+                  Prob {{ sortField==='probability' ? (sortDir==='asc'?'↑':'↓') : '' }}
+                </th>
+                <th @click="setSort('impact')" :class="{sort_active: sortField==='impact'}">
+                  Imp {{ sortField==='impact' ? (sortDir==='asc'?'↑':'↓') : '' }}
+                </th>
+                <th @click="setSort('score')" :class="{sort_active: sortField==='score'}">
+                  Score {{ sortField==='score' ? (sortDir==='asc'?'↑':'↓') : '' }}
+                </th>
+                <th>Categoría</th>
+                <th>Tratamiento ISO 27005</th>
+                <th>Responsable</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-if="tableRows.length > 0">
+                <template v-for="group in tableRows" :key="group.process.id">
+                  <!-- Process Header Row -->
+                  <tr class="process-row">
+                    <td colspan="8">
+                      <span style="margin-right:8px">📁</span>
+                      {{ group.process.name }}
+                      <span class="badge badge-blue" style="margin-left:8px">{{ group.risks.length }} riesgo{{ group.risks.length!==1?'s':'' }}</span>
+                    </td>
+                  </tr>
+                  <!-- Risk Rows -->
+                  <tr v-for="risk in group.risks" :key="risk.id">
+                    <td>
+                      <div class="risk-name">{{ risk.name }}</div>
+                      <div class="risk-desc" v-if="risk.description">{{ risk.description }}</div>
+                    </td>
+                    <td style="font-family:'IBM Plex Mono',monospace; font-weight:600">{{ risk.probability }}</td>
+                    <td style="font-family:'IBM Plex Mono',monospace; font-weight:600">{{ risk.impact }}</td>
+                    <td>
+                      <div class="score-pill" :class="'score-'+scoreClass(risk)">{{ risk.probability * risk.impact }}</div>
+                    </td>
+                    <td>
+                      <span class="badge" :class="'badge-'+risk.category.toLowerCase().replace('í','i').replace('é','e')">
+                        {{ risk.category }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge badge-blue" v-if="risk.treatment">{{ risk.treatment }}</span>
+                      <span v-else style="color:var(--muted); font-size:12px">Sin asignar</span>
+                    </td>
+                    <td style="font-size:12px; color:var(--muted)">{{ risk.owner || '—' }}</td>
+                    <td>
+                      <div class="actions-cell">
+                        <button class="btn btn-ghost btn-sm btn-icon" title="Editar" @click="editRisk(risk)">✏️</button>
+                        <button class="btn btn-danger btn-sm btn-icon" title="Eliminar" @click="deleteRisk(risk.id)">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </template>
+              <tr v-else>
+                <td colspan="8">
+                  <div class="empty-state">
+                    <div class="empty-icon">🔍</div>
+                    <h3>Sin resultados</h3>
+                    <p>No se encontraron riesgos con los filtros seleccionados.</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty all state -->
+        <div v-if="risks.length === 0 && processes.length === 0" class="empty-state" style="padding:80px 20px">
+          <div class="empty-icon">🛡️</div>
+          <h3>Comienza a gestionar tus riesgos</h3>
+          <p>Agrega un proceso estratégico y luego registra los riesgos asociados.</p>
+          <button class="btn btn-primary" style="margin-top:16px" @click="openProcessModal()">+ Agregar primer proceso</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB: HEATMAP ── -->
+    <div v-if="activeTab==='heatmap'">
+      <div class="heatmap-section">
+        <div class="heatmap-header">
+          <div>
+            <h2>Mapa de Calor de Riesgos</h2>
+            <p style="font-size:12px; color:var(--muted); margin-top:4px">Distribución Probabilidad × Impacto — ISO/IEC 27005</p>
+          </div>
+          <button class="btn btn-outline btn-sm" @click="exportHeatmapPDF" :disabled="risks.length===0">
+            📄 Exportar PDF
+          </button>
+        </div>
+
+        <div class="heatmap-wrap" v-if="risks.length > 0">
+          <div class="heatmap-container">
+            <!-- Y axis labels -->
+            <div style="display:flex; align-items:flex-end; gap:4px">
+              <div class="y-axis">
+                <div class="y-label-title">PROBABILIDAD</div>
+                <div class="y-labels">
+                  <div class="y-tick" v-for="p in [1,2,3,4,5]" :key="p">
+                    {{ probLabels[p-1] }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Grid -->
+            <div class="heatmap-grid-wrap">
+              <div class="heatmap-grid" id="heatmap-grid">
+                <template v-for="p in [5,4,3,2,1]">
+                  <div
+                    v-for="i in [1,2,3,4,5]"
+                    :key="`${p}-${i}`"
+                    class="hm-cell"
+                    :style="{ background: cellColor(p,i), color: cellTextColor(p,i) }"
+                    @mouseenter="showTooltip($event, p, i)"
+                    @mouseleave="hideTooltip"
+                    @click="clickCell(p,i)"
+                  >
+                    <div class="hm-cell-count">{{ cellCount(p,i) }}</div>
+                    <div class="hm-cell-label">{{ cellCount(p,i) === 1 ? 'riesgo' : 'riesgos' }}</div>
+                  </div>
+                </template>
+              </div>
+              <div class="x-labels">
+                <div class="x-tick" v-for="imp in impLabels" :key="imp">{{ imp }}</div>
+              </div>
+              <div class="x-axis-title">IMPACTO</div>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="heatmap-legend">
+            <div class="legend-title">Nivel de Riesgo</div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:#22c55e"></div>
+              <div>
+                <div style="font-weight:600; font-size:13px">Bajo (1–4)</div>
+                <div style="font-size:11px; color:var(--muted)">Aceptar / Monitorear</div>
+              </div>
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:#f59e0b"></div>
+              <div>
+                <div style="font-weight:600; font-size:13px">Medio (5–9)</div>
+                <div style="font-size:11px; color:var(--muted)">Reducir / Transferir</div>
+              </div>
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:#f97316"></div>
+              <div>
+                <div style="font-weight:600; font-size:13px">Alto (10–16)</div>
+                <div style="font-size:11px; color:var(--muted)">Reducir urgente</div>
+              </div>
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:#ef4444"></div>
+              <div>
+                <div style="font-weight:600; font-size:13px">Crítico (17–25)</div>
+                <div style="font-size:11px; color:var(--muted)">Evitar / Acción inmediata</div>
+              </div>
+            </div>
+
+            <div class="legend-title" style="margin-top:8px">Estadísticas</div>
+            <div style="font-size:12px; color:var(--muted); line-height:1.8">
+              <div>Total riesgos: <b style="color:var(--text)">{{ risks.length }}</b></div>
+              <div>Bajos: <b style="color:var(--low)">{{ countByCategory('Bajo') }}</b></div>
+              <div>Medios: <b style="color:var(--med)">{{ countByCategory('Medio') }}</b></div>
+              <div>Altos: <b style="color:var(--high)">{{ countByCategory('Alto') }}</b></div>
+              <div>Críticos: <b style="color:var(--crit)">{{ countByCategory('Crítico') }}</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-state" v-else style="padding:60px 0">
+          <div class="empty-icon">🌡️</div>
+          <h3>Sin datos para el mapa de calor</h3>
+          <p>Registra riesgos con probabilidad e impacto para visualizarlos aquí.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ══ FOOTER ══ -->
+  <footer>
+    Desarrollado por <strong style="color:#e2e8f0">Juan Carlos Guzmán Contreras</strong> ·
+    <a href="mailto:jc.guzman@enttec.com.mx">jc.guzman@enttec.com.mx</a> ·
+    © {{ currentYear }} · Sistema de Gestión de Riesgos — ISO/IEC 27005
+  </footer>
+
+  <!-- ══ MODAL: PROCESO ══ -->
+  <transition name="fade">
+    <div class="modal-overlay" v-if="showProcessModal" @click.self="closeProcessModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>{{ editingProcess ? 'Editar Proceso' : 'Nuevo Proceso Estratégico' }}</h3>
+          <button class="modal-close" @click="closeProcessModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Nombre del Proceso *</label>
+            <input type="text" v-model="processForm.name" placeholder="Ej: Gestión de Continuidad de Negocio" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Responsable</label>
+              <input type="text" v-model="processForm.owner" placeholder="Nombre del responsable" />
+            </div>
+            <div class="form-group">
+              <label>Área / Departamento</label>
+              <input type="text" v-model="processForm.area" placeholder="Ej: TI, Operaciones" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Descripción</label>
+            <textarea v-model="processForm.description" placeholder="Descripción del proceso estratégico…"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="closeProcessModal">Cancelar</button>
+          <button class="btn btn-primary" @click="saveProcess" :disabled="!processForm.name.trim()">
+            {{ editingProcess ? 'Actualizar' : 'Guardar Proceso' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ══ MODAL: RIESGO ══ -->
+  <transition name="fade">
+    <div class="modal-overlay" v-if="showRiskModal" @click.self="closeRiskModal">
+      <div class="modal" style="max-width:580px">
+        <div class="modal-header">
+          <h3>{{ editingRisk ? 'Editar Riesgo' : 'Nuevo Riesgo de Seguridad' }}</h3>
+          <button class="modal-close" @click="closeRiskModal">✕</button>
+        </div>
+        <div class="modal-body">
+
+          <!-- Process selector -->
+          <div class="form-group">
+            <label>Proceso Estratégico *</label>
+            <select class="form-select" v-model="riskForm.processId">
+              <option value="" disabled>Selecciona un proceso…</option>
+              <option v-for="p in processes" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Nombre del Riesgo *</label>
+            <input type="text" v-model="riskForm.name" placeholder="Ej: Acceso no autorizado a sistemas críticos" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Responsable</label>
+              <input type="text" v-model="riskForm.owner" placeholder="Nombre del responsable" />
+            </div>
+            <div class="form-group">
+              <label>Tipo de Activo</label>
+              <select class="form-select" v-model="riskForm.assetType">
+                <option value="">Selecciona…</option>
+                <option>Información</option>
+                <option>Software</option>
+                <option>Hardware</option>
+                <option>Personas</option>
+                <option>Servicios</option>
+                <option>Instalaciones</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Descripción / Escenario</label>
+            <textarea v-model="riskForm.description" placeholder="Describe el escenario de riesgo…"></textarea>
+          </div>
+
+          <!-- Probability & Impact sliders -->
+          <div class="range-row">
+            <div class="range-group">
+              <div class="range-header">
+                <label>Probabilidad</label>
+                <span class="range-value">{{ riskForm.probability }}</span>
+              </div>
+              <input type="range" min="1" max="5" step="1" v-model.number="riskForm.probability" />
+              <div class="range-labels">
+                <span>Muy Baja</span><span>Baja</span><span>Media</span><span>Alta</span><span>Muy Alta</span>
+              </div>
+            </div>
+            <div class="range-group">
+              <div class="range-header">
+                <label>Impacto</label>
+                <span class="range-value">{{ riskForm.impact }}</span>
+              </div>
+              <input type="range" min="1" max="5" step="1" v-model.number="riskForm.impact" />
+              <div class="range-labels">
+                <span>Muy Bajo</span><span>Bajo</span><span>Medio</span><span>Alto</span><span>Muy Alto</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk preview -->
+          <div class="risk-preview">
+            <div class="risk-score-big" :class="'score-'+scoreClassForm">
+              {{ riskForm.probability * riskForm.impact }}
+            </div>
+            <div class="risk-preview-info">
+              <div class="risk-preview-category" :style="{ color: categoryColorForm }">
+                {{ categoryForm }}
+              </div>
+              <div class="risk-preview-formula">P={{ riskForm.probability }} × I={{ riskForm.impact }} = {{ riskForm.probability * riskForm.impact }}</div>
+            </div>
+          </div>
+
+          <!-- ISO 27005 Treatment -->
+          <div class="form-group">
+            <label>Tratamiento del Riesgo (ISO 27005)</label>
+            <div class="treatment-grid">
+              <div
+                v-for="t in treatments"
+                :key="t.value"
+                class="treatment-option"
+                :class="{ selected: riskForm.treatment === t.value }"
+                @click="riskForm.treatment = t.value"
+              >
+                <input type="radio" :value="t.value" v-model="riskForm.treatment" />
+                <div class="treatment-name">{{ t.icon }} {{ t.value }}</div>
+                <div class="treatment-desc">{{ t.desc }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Notas adicionales</label>
+            <textarea v-model="riskForm.notes" placeholder="Controles existentes, observaciones…" style="min-height:56px"></textarea>
+          </div>
+
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" @click="closeRiskModal">Cancelar</button>
+          <button class="btn btn-primary" @click="saveRisk" :disabled="!riskForm.name.trim() || !riskForm.processId">
+            {{ editingRisk ? 'Actualizar' : 'Guardar Riesgo' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ══ TOOLTIP ══ -->
+  <div class="hm-tooltip" v-if="tooltip.visible" :style="{ top: tooltip.y + 'px', left: tooltip.x + 'px' }">
+    <div class="hm-tooltip-title">P={{ tooltip.p }} · I={{ tooltip.i }} · Score={{ tooltip.p * tooltip.i }}</div>
+    <div style="color:#94a3b8; margin-bottom:6px">{{ tooltip.count }} riesgo{{ tooltip.count!==1?'s':'' }}</div>
+    <div v-for="r in tooltip.risks.slice(0,4)" :key="r.id" style="margin-bottom:2px">· {{ r.name }}</div>
+    <div v-if="tooltip.risks.length > 4" style="color:#64748b">+ {{ tooltip.risks.length - 4 }} más…</div>
+  </div>
+
+  <!-- ══ TOAST ══ -->
+  <div class="toast-container">
+    <transition-group name="fade">
+      <div v-for="t in toasts" :key="t.id" class="toast" :class="'toast-'+t.type">{{ t.msg }}</div>
+    </transition-group>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-overlay" v-if="exporting">
+    <div class="spinner"></div>
+    <span>Generando PDF…</span>
+  </div>
+
+</div>
+
+<!-- ══ SCRIPT ══ -->
+<script>
+const { createApp, ref, computed, reactive, watch, onMounted } = Vue;
+
+createApp({
+  setup() {
+    // ── State ──
+    const processes    = ref([]);
+    const risks        = ref([]);
+    const activeTab    = ref('table');
+    const searchQuery  = ref('');
+    const filterCategory  = ref('');
+    const filterTreatment = ref('');
+    const filterProcess   = ref('');
+    const sortField    = ref('process');
+    const sortDir      = ref('asc');
+    const exporting    = ref(false);
+    const toasts       = ref([]);
+
+    const showProcessModal = ref(false);
+    const showRiskModal    = ref(false);
+    const editingProcess   = ref(null);
+    const editingRisk      = ref(null);
+
+    const processForm = reactive({ name:'', owner:'', area:'', description:'' });
+    const riskForm    = reactive({
+      processId:'', name:'', description:'', owner:'',
+      assetType:'', probability:3, impact:3, treatment:'', notes:''
+    });
+
+    const tooltip = reactive({ visible:false, x:0, y:0, p:0, i:0, count:0, risks:[] });
+
+    // ── Constants ──
+    const currentYear = new Date().getFullYear();
+    const probLabels  = ['Muy Baja','Baja','Media','Alta','Muy Alta'];
+    const impLabels   = ['Muy Bajo','Bajo','Medio','Alto','Muy Alto'];
+
+    const treatments = [
+      { value:'Reducción',    icon:'🔧', desc:'Implementar controles para disminuir el riesgo' },
+      { value:'Aceptación',   icon:'✅', desc:'Asumir el riesgo dentro del apetito definido' },
+      { value:'Transferencia',icon:'🤝', desc:'Compartir mediante seguros o terceros' },
+      { value:'Evitación',    icon:'🚫', desc:'Eliminar la actividad que genera el riesgo' },
+    ];
+
+    // ── Helpers ──
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+    function getCategory(p, i) {
+      const s = p * i;
+      if (s <= 4)  return 'Bajo';
+      if (s <= 9)  return 'Medio';
+      if (s <= 16) return 'Alto';
+      return 'Crítico';
+    }
+
+    function scoreClass(risk) {
+      const s = risk.probability * risk.impact;
+      if (s <= 4)  return 1;
+      if (s <= 9)  return 2;
+      if (s <= 16) return 3;
+      return 4;
+    }
+
+    const scoreClassForm = computed(() => {
+      const s = riskForm.probability * riskForm.impact;
+      if (s <= 4) return 1; if (s <= 9) return 2; if (s <= 16) return 3; return 4;
+    });
+    const categoryForm = computed(() => getCategory(riskForm.probability, riskForm.impact));
+    const categoryColorForm = computed(() => {
+      const map = { Bajo:'#16a34a', Medio:'#d97706', Alto:'#ea580c', Crítico:'#dc2626' };
+      return map[categoryForm.value];
+    });
+
+    // ── Computed stats ──
+    const criticalCount = computed(() => risks.value.filter(r => getCategory(r.probability, r.impact) === 'Crítico').length);
+    const treatedCount  = computed(() => risks.value.filter(r => r.treatment).length);
+
+    function countByCategory(cat) { return risks.value.filter(r => r.category === cat).length; }
+
+    // ── Filtering & Table rows ──
+    const filteredRisks = computed(() => {
+      return risks.value.filter(r => {
+        const q = searchQuery.value.toLowerCase();
+        const proc = processes.value.find(p => p.id === r.processId);
+        const matchSearch = !q || r.name.toLowerCase().includes(q) || (r.description||'').toLowerCase().includes(q) || (proc?.name||'').toLowerCase().includes(q);
+        const matchCat  = !filterCategory.value  || r.category === filterCategory.value;
+        const matchTrt  = !filterTreatment.value || r.treatment === filterTreatment.value;
+        const matchProc = !filterProcess.value   || r.processId === filterProcess.value;
+        return matchSearch && matchCat && matchTrt && matchProc;
+      });
+    });
+
+    const tableRows = computed(() => {
+      const processMap = {};
+      processes.value.forEach(p => { processMap[p.id] = { process: p, risks: [] }; });
+      filteredRisks.value.forEach(r => {
+        if (processMap[r.processId]) processMap[r.processId].risks.push(r);
+      });
+      return Object.values(processMap).filter(g => g.risks.length > 0);
+    });
+
+    function setSort(field) {
+      if (sortField.value === field) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+      else { sortField.value = field; sortDir.value = 'asc'; }
+    }
+
+    // ── Heat map ──
+    function cellCount(p, i) { return risks.value.filter(r => r.probability === p && r.impact === i).length; }
+    function cellRisks(p, i) { return risks.value.filter(r => r.probability === p && r.impact === i); }
+
+    function cellColor(p, i) {
+      const s = p * i;
+      const count = cellCount(p, i);
+      const alpha = count > 0 ? Math.min(0.85 + count * 0.02, 1) : 0.18;
+      if (s <= 4)  return `rgba(34,197,94,${alpha})`;
+      if (s <= 9)  return `rgba(245,158,11,${alpha})`;
+      if (s <= 16) return `rgba(249,115,22,${alpha})`;
+      return `rgba(239,68,68,${alpha})`;
+    }
+
+    function cellTextColor(p, i) {
+      return cellCount(p, i) > 0 ? '#fff' : '#9ca3af';
+    }
+
+    function showTooltip(e, p, i) {
+      const cr = cellRisks(p, i);
+      tooltip.visible = true;
+      tooltip.p = p; tooltip.i = i;
+      tooltip.count = cr.length;
+      tooltip.risks = cr;
+      tooltip.x = Math.min(e.clientX + 12, window.innerWidth - 230);
+      tooltip.y = e.clientY + 12;
+    }
+    function hideTooltip() { tooltip.visible = false; }
+    function clickCell(p, i) {
+      const cr = cellRisks(p, i);
+      if (cr.length === 0) return;
+      filterProcess.value = '';
+      filterCategory.value = '';
+      filterTreatment.value = '';
+      searchQuery.value = '';
+      activeTab.value = 'table';
+    }
+
+    // ── Process CRUD ──
+    function openProcessModal(process = null) {
+      editingProcess.value = process;
+      if (process) { Object.assign(processForm, { name: process.name, owner: process.owner, area: process.area, description: process.description }); }
+      else { Object.assign(processForm, { name:'', owner:'', area:'', description:'' }); }
+      showProcessModal.value = true;
+    }
+    function closeProcessModal() { showProcessModal.value = false; editingProcess.value = null; }
+
+    function saveProcess() {
+      if (!processForm.name.trim()) return;
+      if (editingProcess.value) {
+        const idx = processes.value.findIndex(p => p.id === editingProcess.value.id);
+        if (idx !== -1) processes.value[idx] = { ...processes.value[idx], ...processForm };
+        showToast('Proceso actualizado correctamente');
+      } else {
+        processes.value.push({ id: uid(), ...processForm, createdAt: new Date().toISOString() });
+        showToast('Proceso agregado correctamente');
+      }
+      closeProcessModal();
+    }
+
+    function deleteProcess(id) {
+      if (!confirm('¿Eliminar este proceso? Se eliminarán también sus riesgos asociados.')) return;
+      processes.value = processes.value.filter(p => p.id !== id);
+      risks.value = risks.value.filter(r => r.processId !== id);
+      showToast('Proceso eliminado', 'error');
+    }
+
+    // ── Risk CRUD ──
+    function openRiskModal(risk = null) {
+      editingRisk.value = risk;
+      if (risk) {
+        Object.assign(riskForm, { processId: risk.processId, name: risk.name, description: risk.description, owner: risk.owner, assetType: risk.assetType, probability: risk.probability, impact: risk.impact, treatment: risk.treatment, notes: risk.notes });
+      } else {
+        Object.assign(riskForm, { processId: filterProcess.value || '', name:'', description:'', owner:'', assetType:'', probability:3, impact:3, treatment:'', notes:'' });
+      }
+      showRiskModal.value = true;
+    }
+    function closeRiskModal() { showRiskModal.value = false; editingRisk.value = null; }
+
+    function saveRisk() {
+      if (!riskForm.name.trim() || !riskForm.processId) return;
+      const cat = getCategory(riskForm.probability, riskForm.impact);
+      if (editingRisk.value) {
+        const idx = risks.value.findIndex(r => r.id === editingRisk.value.id);
+        if (idx !== -1) risks.value[idx] = { ...risks.value[idx], ...riskForm, category: cat };
+        showToast('Riesgo actualizado correctamente');
+      } else {
+        risks.value.push({ id: uid(), ...riskForm, category: cat, createdAt: new Date().toISOString() });
+        showToast('Riesgo registrado correctamente');
+      }
+      closeRiskModal();
+    }
+
+    function editRisk(risk) { openRiskModal(risk); }
+    function deleteRisk(id) {
+      if (!confirm('¿Eliminar este riesgo?')) return;
+      risks.value = risks.value.filter(r => r.id !== id);
+      showToast('Riesgo eliminado', 'error');
+    }
+
+    // ── Toast ──
+    function showToast(msg, type = 'success') {
+      const id = uid();
+      toasts.value.push({ id, msg, type });
+      setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 3000);
+    }
+
+    // ── Persistence ──
+    function loadData() {
+      try {
+        const p = localStorage.getItem('sgr_processes');
+        const r = localStorage.getItem('sgr_risks');
+        if (p) processes.value = JSON.parse(p);
+        if (r) risks.value = JSON.parse(r);
+      } catch(e) { console.error('Error loading data', e); }
+    }
+
+    watch(processes, val => localStorage.setItem('sgr_processes', JSON.stringify(val)), { deep:true });
+    watch(risks,     val => localStorage.setItem('sgr_risks',     JSON.stringify(val)), { deep:true });
+
+    onMounted(loadData);
+
+    // ── PDF EXPORT: Table ──
+    async function exportTablePDF() {
+      if (filteredRisks.value.length === 0) return;
+      exporting.value = true;
+      await nextTick();
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const W = doc.internal.pageSize.getWidth();
+
+        // Header background
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, W, 22, 'F');
+
+        doc.setTextColor(255,255,255);
+        doc.setFontSize(13);
+        doc.setFont('helvetica','bold');
+        doc.text('SISTEMA DE GESTIÓN DE RIESGOS', 14, 10);
+        doc.setFontSize(8);
+        doc.setFont('helvetica','normal');
+        doc.setTextColor(148,163,184);
+        doc.text('ISO/IEC 27005 — Informe de Riesgos de Seguridad de la Información', 14, 16);
+        doc.text(`Generado: ${new Date().toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'})}`, W - 14, 16, { align:'right' });
+
+        // Build table rows
+        const body = [];
+        tableRows.value.forEach(group => {
+          body.push([{
+            content: `📁 ${group.process.name}  (${group.risks.length} riesgo${group.risks.length!==1?'s':''})`,
+            colSpan: 8,
+            styles: { fillColor:[241,245,249], textColor:[71,85,105], fontStyle:'bold', fontSize:8 }
+          }]);
+          group.risks.forEach(r => {
+            const score = r.probability * r.impact;
+            const catColor = { Bajo:[22,163,74], Medio:[217,119,6], Alto:[234,88,12], Crítico:[220,38,38] }[r.category] || [100,100,100];
+            body.push([
+              r.name + (r.description ? `\n${r.description}` : ''),
+              r.probability.toString(),
+              r.impact.toString(),
+              score.toString(),
+              { content: r.category, styles:{ textColor: catColor, fontStyle:'bold' } },
+              r.treatment || 'Sin asignar',
+              r.owner || '—',
+              r.notes || '—',
+            ]);
+          });
+        });
+
+        doc.autoTable({
+          startY: 26,
+          head: [['Riesgo / Descripción','Prob.','Imp.','Score','Categoría','Tratamiento ISO 27005','Responsable','Notas']],
+          body,
+          styles: { fontSize: 8, cellPadding: 3, lineColor:[226,228,233], lineWidth:.3 },
+          headStyles: { fillColor:[26,86,219], textColor:255, fontStyle:'bold', fontSize:8 },
+          alternateRowStyles: { fillColor:[248,250,252] },
+          columnStyles: {
+            0: { cellWidth:65 },
+            1: { cellWidth:14, halign:'center' },
+            2: { cellWidth:14, halign:'center' },
+            3: { cellWidth:16, halign:'center' },
+            4: { cellWidth:22 },
+            5: { cellWidth:32 },
+            6: { cellWidth:28 },
+            7: { cellWidth:55 },
+          },
+          margin: { left:10, right:10 },
+          didDrawPage: (data) => {
+            const pageCount = doc.internal.getNumberOfPages();
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(
+              `Página ${data.pageNumber} de ${pageCount}  |  Juan Carlos Guzmán Contreras · jc.guzman@enttec.com.mx`,
+              W / 2, doc.internal.pageSize.getHeight() - 6,
+              { align:'center' }
+            );
+          }
+        });
+
+        doc.save(`riesgos_${new Date().toISOString().split('T')[0]}.pdf`);
+        showToast('PDF de la tabla exportado correctamente');
+      } catch(e) {
+        console.error(e);
+        showToast('Error al generar PDF', 'error');
+      } finally {
+        exporting.value = false;
+      }
+    }
+
+    // ── PDF EXPORT: Heatmap ──
+    async function exportHeatmapPDF() {
+      if (risks.value.length === 0) return;
+      exporting.value = true;
+      await new Promise(r => setTimeout(r, 50));
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const W = doc.internal.pageSize.getWidth();
+        const H = doc.internal.pageSize.getHeight();
+
+        // Header
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, W, 28, 'F');
+        doc.setTextColor(255,255,255);
+        doc.setFontSize(14);
+        doc.setFont('helvetica','bold');
+        doc.text('MAPA DE CALOR DE RIESGOS', 14, 12);
+        doc.setFontSize(9);
+        doc.setFont('helvetica','normal');
+        doc.setTextColor(148,163,184);
+        doc.text('ISO/IEC 27005 — Distribución Probabilidad × Impacto', 14, 19);
+        doc.text(`Generado: ${new Date().toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'})}`, W-14, 19, { align:'right' });
+
+        // Heatmap title
+        doc.setTextColor(30,41,59);
+        doc.setFontSize(11);
+        doc.setFont('helvetica','bold');
+        doc.text('Matriz de Riesgo 5×5', W/2, 38, {align:'center'});
+
+        // Draw grid
+        const cellW = 28, cellH = 20;
+        const startX = 38, startY = 44;
+        const catColors = {
+          1: [[240,253,244],[220,252,231],[187,247,208],[134,239,172],[74,222,128]],
+          2: [[255,251,235],[254,243,199],[253,230,138],[252,211,77],[245,158,11]],
+          3: [[255,237,213],[254,215,170],[253,186,116],[249,115,22],[234,88,12]],
+          4: [[254,242,242],[254,226,226],[252,165,165],[248,113,113],[239,68,68]],
+        };
+
+        function getCellFill(p, i) {
+          const s = p * i;
+          let level;
+          if (s <= 4) level = 1;
+          else if (s <= 9) level = 2;
+          else if (s <= 16) level = 3;
+          else level = 4;
+          const colors = catColors[level];
+          const idx = Math.min(p + i - 2, 4);
+          return colors[idx];
+        }
+
+        // Y axis label
+        doc.setFontSize(7);
+        doc.setTextColor(100,116,139);
+        doc.setFont('helvetica','bold');
+        // Rotate text for Y axis
+        doc.text('PROBABILIDAD', startX - 22, startY + (5 * cellH / 2), { angle: 90, align:'center' });
+
+        // Draw cells
+        for (let p = 5; p >= 1; p--) {
+          const row = 5 - p;
+          // Y tick label
+          doc.setFontSize(7);
+          doc.setTextColor(100,116,139);
+          doc.setFont('helvetica','normal');
+          doc.text(probLabels[p-1], startX - 2, startY + row * cellH + cellH/2 + 1, { align:'right' });
+
+          for (let i = 1; i <= 5; i++) {
+            const x = startX + (i-1) * cellW;
+            const y = startY + row * cellH;
+            const fill = getCellFill(p, i);
+            const count = cellCount(p, i);
+            const score = p * i;
+
+            // Cell fill
+            doc.setFillColor(...fill);
+            doc.rect(x, y, cellW, cellH, 'F');
+            // Cell border
+            doc.setDrawColor(255,255,255);
+            doc.setLineWidth(.5);
+            doc.rect(x, y, cellW, cellH, 'S');
+
+            // Score (top-right, small)
+            doc.setFontSize(6);
+            doc.setTextColor(150,150,150);
+            doc.text(score.toString(), x + cellW - 2, y + 4, {align:'right'});
+
+            // Count
+            if (count > 0) {
+              doc.setFontSize(14);
+              doc.setFont('helvetica','bold');
+              doc.setTextColor(255,255,255);
+              doc.text(count.toString(), x + cellW/2, y + cellH/2 + 1, {align:'center'});
+              doc.setFontSize(6);
+              doc.setFont('helvetica','normal');
+              doc.text(count===1?'riesgo':'riesgos', x + cellW/2, y + cellH - 3, {align:'center'});
+            } else {
+              doc.setFontSize(8);
+              doc.setTextColor(180,180,180);
+              doc.setFont('helvetica','normal');
+              doc.text('0', x + cellW/2, y + cellH/2 + 1.5, {align:'center'});
+            }
+          }
+        }
+
+        // X axis labels
+        const bottomY = startY + 5 * cellH + 5;
+        for (let i = 1; i <= 5; i++) {
+          const x = startX + (i-1) * cellW + cellW/2;
+          doc.setFontSize(7);
+          doc.setTextColor(100,116,139);
+          doc.setFont('helvetica','normal');
+          doc.text(impLabels[i-1], x, bottomY, { align:'center' });
+        }
+        doc.setFont('helvetica','bold');
+        doc.text('IMPACTO', startX + (5 * cellW / 2), bottomY + 6, { align:'center' });
+
+        // Legend
+        const legY = bottomY + 16;
+        doc.setFontSize(9);
+        doc.setFont('helvetica','bold');
+        doc.setTextColor(30,41,59);
+        doc.text('Leyenda de Niveles de Riesgo', 14, legY);
+
+        const legendItems = [
+          { label:'Bajo (1–4)',      color:[34,197,94],   treat:'Aceptar / Monitorear' },
+          { label:'Medio (5–9)',     color:[245,158,11],  treat:'Reducir / Transferir' },
+          { label:'Alto (10–16)',    color:[249,115,22],  treat:'Reducir con urgencia' },
+          { label:'Crítico (17–25)', color:[239,68,68],   treat:'Evitar / Acción inmediata' },
+        ];
+        legendItems.forEach((item, idx) => {
+          const lx = 14 + (idx % 2) * 95;
+          const ly = legY + 8 + Math.floor(idx/2) * 12;
+          doc.setFillColor(...item.color);
+          doc.roundedRect(lx, ly - 4, 6, 6, 1, 1, 'F');
+          doc.setFontSize(8);
+          doc.setFont('helvetica','bold');
+          doc.setTextColor(30,41,59);
+          doc.text(item.label, lx + 8, ly);
+          doc.setFont('helvetica','normal');
+          doc.setTextColor(100,116,139);
+          doc.text(item.treat, lx + 8, ly + 4.5);
+        });
+
+        // Stats table
+        const statsY = legY + 36;
+        doc.setFontSize(9);
+        doc.setFont('helvetica','bold');
+        doc.setTextColor(30,41,59);
+        doc.text('Resumen Estadístico', 14, statsY);
+
+        const statsData = [
+          ['Total de riesgos', risks.value.length.toString()],
+          ['Riesgos Bajos', countByCategory('Bajo').toString()],
+          ['Riesgos Medios', countByCategory('Medio').toString()],
+          ['Riesgos Altos', countByCategory('Alto').toString()],
+          ['Riesgos Críticos', criticalCount.value.toString()],
+          ['Con tratamiento asignado', treatedCount.value.toString()],
+          ['Procesos estratégicos', processes.value.length.toString()],
+        ];
+
+        doc.autoTable({
+          startY: statsY + 4,
+          head: [['Indicador', 'Valor']],
+          body: statsData,
+          styles: { fontSize:8, cellPadding:2.5 },
+          headStyles: { fillColor:[26,86,219], textColor:255 },
+          alternateRowStyles: { fillColor:[248,250,252] },
+          columnStyles: { 0: {cellWidth:80}, 1: {cellWidth:20, halign:'center'} },
+          margin: { left:14, right:14 },
+          tableWidth: 100,
+        });
+
+        // Risk detail table
+        const detailY = doc.lastAutoTable.finalY + 10;
+        if (detailY < H - 60) {
+          doc.setFontSize(9);
+          doc.setFont('helvetica','bold');
+          doc.setTextColor(30,41,59);
+          doc.text('Detalle de Riesgos por Celda', 14, detailY);
+
+          const detailRows = [];
+          for (let p = 5; p >= 1; p--) {
+            for (let i = 1; i <= 5; i++) {
+              const cr = cellRisks(p, i);
+              if (cr.length > 0) {
+                cr.forEach(r => {
+                  detailRows.push([
+                    r.name,
+                    p.toString(),
+                    i.toString(),
+                    (p*i).toString(),
+                    r.category,
+                    r.treatment || 'Sin asignar'
+                  ]);
+                });
+              }
+            }
+          }
+
+          doc.autoTable({
+            startY: detailY + 4,
+            head: [['Riesgo','P','I','Score','Categoría','Tratamiento']],
+            body: detailRows,
+            styles: { fontSize:7, cellPadding:2 },
+            headStyles: { fillColor:[30,41,59], textColor:255 },
+            alternateRowStyles: { fillColor:[248,250,252] },
+            columnStyles: {
+              0: {cellWidth:70},
+              1: {cellWidth:10, halign:'center'},
+              2: {cellWidth:10, halign:'center'},
+              3: {cellWidth:16, halign:'center'},
+              4: {cellWidth:22},
+              5: {cellWidth:32},
+            },
+            margin: { left:14, right:14 },
+          });
+        }
+
+        // Footer on all pages
+        const pCount = doc.internal.getNumberOfPages();
+        for (let pg = 1; pg <= pCount; pg++) {
+          doc.setPage(pg);
+          doc.setFontSize(7);
+          doc.setTextColor(150);
+          doc.text(
+            `Juan Carlos Guzmán Contreras · jc.guzman@enttec.com.mx · Página ${pg} de ${pCount}`,
+            W/2, H - 6, { align:'center' }
+          );
+        }
+
+        doc.save(`mapa_calor_riesgos_${new Date().toISOString().split('T')[0]}.pdf`);
+        showToast('Mapa de calor exportado a PDF');
+      } catch(e) {
+        console.error(e);
+        showToast('Error al generar PDF del mapa de calor', 'error');
+      } finally {
+        exporting.value = false;
+      }
+    }
+
+    // nextTick polyfill
+    function nextTick() { return new Promise(r => setTimeout(r, 0)); }
+
+    return {
+      processes, risks, activeTab, searchQuery, filterCategory, filterTreatment, filterProcess,
+      sortField, sortDir, exporting, toasts,
+      showProcessModal, showRiskModal, editingProcess, editingRisk,
+      processForm, riskForm, tooltip,
+      currentYear, probLabels, impLabels, treatments,
+      criticalCount, treatedCount,
+      filteredRisks, tableRows,
+      scoreClass, scoreClassForm, categoryForm, categoryColorForm,
+      countByCategory, cellCount, cellRisks, cellColor, cellTextColor,
+      showTooltip, hideTooltip, clickCell, setSort,
+      openProcessModal, closeProcessModal, saveProcess, deleteProcess,
+      openRiskModal, closeRiskModal, saveRisk, editRisk, deleteRisk,
+      exportTablePDF, exportHeatmapPDF,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
